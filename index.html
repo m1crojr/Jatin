@@ -1,0 +1,901 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Intel — Pre-Call Research</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0c0f;
+    --bg-card: #111318;
+    --bg-hover: #1a1d24;
+    --bg-input: #13161c;
+    --border: rgba(255,255,255,0.08);
+    --border-focus: rgba(99,198,255,0.4);
+    --text-primary: #f0f2f5;
+    --text-secondary: #8b929e;
+    --text-muted: #555c6a;
+    --accent: #63c6ff;
+    --accent-dim: rgba(99,198,255,0.12);
+    --accent-glow: rgba(99,198,255,0.06);
+    --green: #4cdb8a;
+    --green-dim: rgba(76,219,138,0.12);
+    --amber: #f5a623;
+    --amber-dim: rgba(245,166,35,0.1);
+    --red: #ff6b6b;
+    --red-dim: rgba(255,107,107,0.1);
+    --purple: #b794f4;
+    --purple-dim: rgba(183,148,244,0.1);
+    --font: 'DM Sans', system-ui, sans-serif;
+    --mono: 'DM Mono', monospace;
+    --radius: 10px;
+    --radius-lg: 16px;
+  }
+
+  body {
+    font-family: var(--font);
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ── Header ── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 18px 28px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-card);
+  }
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+  }
+  .logo-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px var(--accent);
+  }
+  .header-status {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+  }
+
+  /* ── Layout ── */
+  .app {
+    display: grid;
+    grid-template-columns: 320px 1fr;
+    flex: 1;
+    height: calc(100vh - 57px);
+    overflow: hidden;
+  }
+
+  /* ── Sidebar ── */
+  .sidebar {
+    border-right: 1px solid var(--border);
+    background: var(--bg-card);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .sidebar-top {
+    padding: 16px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 1.5px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 20px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+  .upload-zone:hover, .upload-zone.drag { border-color: var(--accent); background: var(--accent-glow); }
+  .upload-zone svg { margin: 0 auto 8px; display: block; opacity: 0.4; }
+  .upload-zone p { font-size: 12px; color: var(--text-secondary); line-height: 1.5; }
+  .upload-zone strong { color: var(--accent); font-weight: 500; }
+  #fileInput { display: none; }
+
+  .search-wrap { position: relative; margin-top: 10px; }
+  .search-wrap input {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 9px 12px 9px 34px;
+    color: var(--text-primary);
+    font-family: var(--font);
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .search-wrap input:focus { border-color: var(--border-focus); }
+  .search-wrap .search-ico {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%);
+    opacity: 0.3; pointer-events: none;
+  }
+
+  .leads-count {
+    font-size: 11px;
+    color: var(--text-muted);
+    font-family: var(--mono);
+    padding: 8px 16px 4px;
+  }
+
+  .leads-list { flex: 1; overflow-y: auto; padding: 6px 8px; }
+  .leads-list::-webkit-scrollbar { width: 4px; }
+  .leads-list::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .lead-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 10px;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: background 0.15s;
+    border: 1px solid transparent;
+  }
+  .lead-item:hover { background: var(--bg-hover); }
+  .lead-item.active { background: var(--accent-dim); border-color: rgba(99,198,255,0.2); }
+
+  .lead-avatar {
+    width: 34px; height: 34px;
+    border-radius: 50%;
+    background: var(--bg-hover);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 600;
+    flex-shrink: 0;
+    border: 1px solid var(--border);
+  }
+  .lead-item.active .lead-avatar { background: var(--accent-dim); border-color: rgba(99,198,255,0.3); color: var(--accent); }
+
+  .lead-info { flex: 1; min-width: 0; }
+  .lead-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lead-company { font-size: 11px; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  .lead-status {
+    width: 6px; height: 6px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    flex-shrink: 0;
+  }
+  .lead-status.done { background: var(--green); }
+  .lead-status.loading { background: var(--amber); animation: pulse 1s infinite; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  /* Empty state */
+  .empty-state {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; text-align: center; padding: 32px;
+    color: var(--text-muted);
+  }
+  .empty-state svg { opacity: 0.2; margin-bottom: 12px; }
+  .empty-state p { font-size: 13px; line-height: 1.6; }
+
+  /* ── Main Panel ── */
+  .main {
+    overflow-y: auto;
+    background: var(--bg);
+  }
+  .main::-webkit-scrollbar { width: 4px; }
+  .main::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  .welcome-screen {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%; text-align: center; padding: 48px;
+  }
+  .welcome-screen h2 { font-size: 22px; font-weight: 500; margin-bottom: 8px; letter-spacing: -0.5px; }
+  .welcome-screen p { font-size: 14px; color: var(--text-secondary); max-width: 340px; line-height: 1.6; }
+  .welcome-icon { width: 64px; height: 64px; border-radius: 50%; background: var(--accent-dim); display: flex; align-items: center; justify-content: center; margin: 0 auto 20px; border: 1px solid rgba(99,198,255,0.2); }
+
+  /* Brief */
+  .brief {
+    padding: 28px 32px;
+    max-width: 860px;
+  }
+
+  .brief-header {
+    display: flex; align-items: flex-start; gap: 16px; margin-bottom: 28px;
+  }
+  .brief-avatar {
+    width: 54px; height: 54px;
+    border-radius: 50%;
+    background: var(--accent-dim);
+    border: 1px solid rgba(99,198,255,0.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px; font-weight: 600; color: var(--accent);
+    flex-shrink: 0;
+  }
+  .brief-name { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; }
+  .brief-meta { font-size: 14px; color: var(--text-secondary); margin-top: 3px; }
+  .brief-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .tag {
+    font-size: 11px; font-family: var(--mono);
+    padding: 3px 9px; border-radius: 20px;
+    background: var(--bg-hover); border: 1px solid var(--border);
+    color: var(--text-secondary);
+  }
+  .tag.accent { background: var(--accent-dim); border-color: rgba(99,198,255,0.2); color: var(--accent); }
+
+  .btn-research {
+    margin-left: auto;
+    background: var(--accent);
+    color: #001a2e;
+    font-family: var(--font);
+    font-size: 13px;
+    font-weight: 600;
+    padding: 10px 20px;
+    border: none;
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.1s;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .btn-research:hover { opacity: 0.9; }
+  .btn-research:active { transform: scale(0.97); }
+  .btn-research:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+
+  /* Config section */
+  .config-bar {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 16px 20px;
+    margin-bottom: 24px;
+  }
+  .config-bar h3 { font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.8px; color: var(--text-muted); margin-bottom: 12px; }
+  .config-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .config-field label { display: block; font-size: 11px; color: var(--text-secondary); margin-bottom: 4px; font-family: var(--mono); }
+  .config-field input {
+    width: 100%;
+    background: var(--bg-input);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 8px 10px;
+    color: var(--text-primary);
+    font-family: var(--mono);
+    font-size: 12px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .config-field input:focus { border-color: var(--border-focus); }
+
+  /* Cards */
+  .brief-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 16px; }
+  .brief-card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    padding: 18px 20px;
+  }
+  .brief-card.full { grid-column: 1 / -1; }
+  .card-label {
+    font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--text-muted); margin-bottom: 12px; display: flex; align-items: center; gap: 6px;
+  }
+  .card-label .dot {
+    width: 5px; height: 5px; border-radius: 50%;
+  }
+  .card-label .dot.accent { background: var(--accent); }
+  .card-label .dot.green { background: var(--green); }
+  .card-label .dot.amber { background: var(--amber); }
+  .card-label .dot.purple { background: var(--purple); }
+  .card-label .dot.red { background: var(--red); }
+
+  .card-body { font-size: 14px; line-height: 1.7; color: var(--text-secondary); }
+
+  .talking-point {
+    display: flex; gap: 12px; align-items: flex-start;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .talking-point:last-child { border-bottom: none; }
+  .tp-num {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--accent-dim); color: var(--accent);
+    font-size: 11px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0; margin-top: 1px;
+  }
+  .tp-text { font-size: 14px; line-height: 1.6; color: var(--text-secondary); }
+  .tp-text strong { color: var(--text-primary); font-weight: 500; }
+
+  .pain-point {
+    display: flex; gap: 10px; align-items: flex-start; padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .pain-point:last-child { border-bottom: none; }
+  .pp-ico { color: var(--amber); font-size: 14px; margin-top: 1px; flex-shrink: 0; }
+  .pp-text { font-size: 14px; line-height: 1.6; color: var(--text-secondary); }
+
+  .avoid-item {
+    display: flex; gap: 10px; align-items: flex-start; padding: 8px 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .avoid-item:last-child { border-bottom: none; }
+  .av-ico { color: var(--red); font-size: 14px; margin-top: 1px; flex-shrink: 0; }
+  .av-text { font-size: 14px; line-height: 1.6; color: var(--text-secondary); }
+
+  /* Copy bar */
+  .copy-bar {
+    display: flex; gap: 10px; margin-top: 20px; flex-wrap: wrap;
+  }
+  .btn-copy {
+    background: var(--bg-card); border: 1px solid var(--border);
+    color: var(--text-secondary); font-family: var(--font); font-size: 13px;
+    padding: 9px 16px; border-radius: var(--radius); cursor: pointer;
+    transition: all 0.2s; display: flex; align-items: center; gap: 6px;
+  }
+  .btn-copy:hover { border-color: rgba(255,255,255,0.15); color: var(--text-primary); }
+  .btn-copy.copied { border-color: var(--green); color: var(--green); }
+
+  /* Loading skeleton */
+  .skeleton {
+    background: linear-gradient(90deg, var(--bg-card) 25%, var(--bg-hover) 50%, var(--bg-card) 75%);
+    background-size: 200% 100%;
+    animation: shimmer 1.4s infinite;
+    border-radius: 6px;
+    height: 14px; margin-bottom: 8px;
+  }
+  @keyframes shimmer { 0%{background-position:200% 0} 100%{background-position:-200% 0} }
+
+  .loading-card {
+    background: var(--bg-card); border: 1px solid var(--border);
+    border-radius: var(--radius-lg); padding: 20px; margin-bottom: 12px;
+  }
+  .loading-card .skeleton:nth-child(1){ width: 40%; }
+  .loading-card .skeleton:nth-child(2){ width: 90%; }
+  .loading-card .skeleton:nth-child(3){ width: 75%; }
+  .loading-card .skeleton:nth-child(4){ width: 85%; }
+
+  .raw-data-row {
+    display: flex; gap: 8px; align-items: center; padding: 6px 0;
+    border-bottom: 1px solid var(--border); font-size: 13px;
+  }
+  .raw-data-row:last-child { border-bottom: none; }
+  .raw-label { color: var(--text-muted); font-family: var(--mono); font-size: 11px; width: 100px; flex-shrink: 0; }
+  .raw-val { color: var(--text-secondary); }
+  .raw-val a { color: var(--accent); text-decoration: none; }
+  .raw-val a:hover { text-decoration: underline; }
+
+  .notice {
+    background: var(--amber-dim); border: 1px solid rgba(245,166,35,0.2);
+    border-radius: var(--radius); padding: 10px 14px; margin-bottom: 16px;
+    font-size: 13px; color: var(--amber); display: flex; gap: 8px; align-items: flex-start;
+  }
+
+  hr.divider { border: none; border-top: 1px solid var(--border); margin: 20px 0; }
+
+  /* Responsive */
+  @media(max-width: 768px) {
+    .app { grid-template-columns: 1fr; }
+    .sidebar { max-height: 280px; }
+    .brief-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="logo">
+    <div class="logo-dot"></div>
+    Sales Intel
+  </div>
+  <div class="header-status" id="statusBar">No leads loaded</div>
+</div>
+
+<div class="app">
+  <!-- Sidebar -->
+  <div class="sidebar">
+    <div class="sidebar-top">
+      <div class="upload-zone" id="uploadZone">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="12" y1="18" x2="12" y2="12"/><line x1="9" y1="15" x2="15" y2="15"/>
+        </svg>
+        <p>Drop your <strong>Excel file</strong> here or <strong>click to browse</strong></p>
+      </div>
+      <input type="file" id="fileInput" accept=".xlsx,.xls,.csv">
+      <div class="search-wrap">
+        <svg class="search-ico" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="searchInput" placeholder="Search leads...">
+      </div>
+    </div>
+    <div class="leads-count" id="leadsCount"></div>
+    <div class="leads-list" id="leadsList">
+      <div class="empty-state">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+          <path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/>
+          <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/>
+        </svg>
+        <p>Upload your Excel file to see leads</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main -->
+  <div class="main" id="mainPanel">
+    <div class="welcome-screen" id="welcomeScreen">
+      <div class="welcome-icon">
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#63c6ff" stroke-width="1.5">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+      </div>
+      <h2>Pre-call research, done in seconds</h2>
+      <p>Upload your Excel lead list, select a contact, and get an AI-powered research brief before every call.</p>
+    </div>
+    <div class="brief" id="briefPanel" style="display:none;"></div>
+  </div>
+</div>
+
+<script>
+let leads = [];
+let activeIndex = -1;
+let briefCache = {};
+let proxycurlKey = '';
+let anthropicKey = '';
+
+// ── Keys from localStorage ──
+(function() {
+  const pc = localStorage.getItem('si_proxycurl');
+  const an = localStorage.getItem('si_anthropic');
+  if (pc) proxycurlKey = pc;
+  if (an) anthropicKey = an;
+})();
+
+// ── Upload ──
+const uploadZone = document.getElementById('uploadZone');
+const fileInput = document.getElementById('fileInput');
+
+uploadZone.addEventListener('click', () => fileInput.click());
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag');
+  handleFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', () => handleFile(fileInput.files[0]));
+
+function handleFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const wb = XLSX.read(e.target.result, { type: 'binary' });
+    const ws = wb.Sheets[wb.SheetNames[0]];
+    const json = XLSX.utils.sheet_to_json(ws, { defval: '' });
+    processLeads(json);
+  };
+  reader.readAsBinaryString(file);
+}
+
+function processLeads(rows) {
+  leads = rows.map((row, i) => {
+    const keys = Object.keys(row);
+    const find = (...terms) => {
+      const k = keys.find(k => terms.some(t => k.toLowerCase().includes(t)));
+      return k ? String(row[k]).trim() : '';
+    };
+    return {
+      id: i,
+      name: find('name','contact','person') || `Lead ${i+1}`,
+      title: find('title','role','position','designation'),
+      company: find('company','organization','org','account'),
+      email: find('email','mail'),
+      phone: find('phone','mobile','tel','contact no'),
+      linkedin: find('linkedin','profile url','li url','linked'),
+      industry: find('industry','sector'),
+      location: find('location','city','country'),
+      raw: row
+    };
+  });
+  briefCache = {};
+  renderList(leads);
+  document.getElementById('leadsCount').textContent = `${leads.length} leads loaded`;
+  document.getElementById('statusBar').textContent = `${leads.length} leads · 0 researched`;
+  uploadZone.querySelector('p').innerHTML = `<strong>${leads.length} leads</strong> loaded from Excel`;
+}
+
+function getInitials(name) {
+  return name.split(' ').filter(Boolean).slice(0,2).map(w=>w[0]).join('').toUpperCase() || '?';
+}
+
+function renderList(filtered) {
+  const list = document.getElementById('leadsList');
+  if (!filtered.length) {
+    list.innerHTML = '<div class="empty-state"><p>No leads match your search</p></div>';
+    return;
+  }
+  list.innerHTML = filtered.map(lead => `
+    <div class="lead-item ${lead.id === activeIndex ? 'active' : ''}" onclick="selectLead(${lead.id})">
+      <div class="lead-avatar">${getInitials(lead.name)}</div>
+      <div class="lead-info">
+        <div class="lead-name">${esc(lead.name)}</div>
+        <div class="lead-company">${esc(lead.title || lead.company || 'Unknown')}</div>
+      </div>
+      <div class="lead-status ${briefCache[lead.id] ? 'done' : ''}"></div>
+    </div>
+  `).join('');
+}
+
+document.getElementById('searchInput').addEventListener('input', function() {
+  const q = this.value.toLowerCase();
+  renderList(q ? leads.filter(l => (l.name+l.company+l.title).toLowerCase().includes(q)) : leads);
+});
+
+// ── Select Lead ──
+function selectLead(id) {
+  activeIndex = id;
+  renderList(leads.filter(l => {
+    const q = document.getElementById('searchInput').value.toLowerCase();
+    return !q || (l.name+l.company+l.title).toLowerCase().includes(q);
+  }));
+  const lead = leads.find(l => l.id === id);
+  if (!lead) return;
+  document.getElementById('welcomeScreen').style.display = 'none';
+  document.getElementById('briefPanel').style.display = 'block';
+  if (briefCache[id]) {
+    renderBrief(lead, briefCache[id]);
+  } else {
+    renderBriefShell(lead);
+  }
+}
+
+function renderBriefShell(lead) {
+  const panel = document.getElementById('briefPanel');
+  panel.innerHTML = `
+    <div class="brief-header">
+      <div class="brief-avatar">${getInitials(lead.name)}</div>
+      <div style="flex:1">
+        <div class="brief-name">${esc(lead.name)}</div>
+        <div class="brief-meta">${esc(lead.title)}${lead.title && lead.company ? ' · ' : ''}${esc(lead.company)}</div>
+        <div class="brief-tags">
+          ${lead.linkedin ? `<span class="tag accent">LinkedIn</span>` : ''}
+          ${lead.email ? `<span class="tag">${esc(lead.email)}</span>` : ''}
+          ${lead.location ? `<span class="tag">${esc(lead.location)}</span>` : ''}
+        </div>
+      </div>
+      <button class="btn-research" onclick="runResearch(${lead.id})">Generate Brief</button>
+    </div>
+
+    <div class="config-bar">
+      <h3>API Keys (saved to browser)</h3>
+      <div class="config-grid">
+        <div class="config-field">
+          <label>Proxycurl API Key</label>
+          <input type="password" id="pcKey" placeholder="sk-..." value="${proxycurlKey}" onchange="saveKeys()">
+        </div>
+        <div class="config-field">
+          <label>Anthropic API Key</label>
+          <input type="password" id="anKey" placeholder="sk-ant-..." value="${anthropicKey}" onchange="saveKeys()">
+        </div>
+      </div>
+    </div>
+
+    <div class="notice">
+      ⚠ Enter your API keys above, then click <strong>Generate Brief</strong>. Keys are saved locally to your browser — never sent anywhere except the respective APIs.
+    </div>
+
+    <div style="color:var(--text-muted);font-size:13px;margin-bottom:12px;">Raw lead data from Excel:</div>
+    <div class="brief-card full">
+      ${Object.entries(lead.raw).map(([k,v]) => `
+        <div class="raw-data-row">
+          <span class="raw-label">${esc(k)}</span>
+          <span class="raw-val">${v && String(v).startsWith('http') ? `<a href="${esc(v)}" target="_blank">${esc(v)}</a>` : esc(String(v) || '—')}</span>
+        </div>
+      `).join('')}
+    </div>
+  `;
+}
+
+function saveKeys() {
+  proxycurlKey = document.getElementById('pcKey')?.value || '';
+  anthropicKey = document.getElementById('anKey')?.value || '';
+  localStorage.setItem('si_proxycurl', proxycurlKey);
+  localStorage.setItem('si_anthropic', anthropicKey);
+}
+
+// ── Run Research ──
+async function runResearch(id) {
+  const lead = leads.find(l => l.id === id);
+  if (!lead) return;
+  saveKeys();
+
+  if (!anthropicKey) { alert('Please enter your Anthropic API key first.'); return; }
+
+  // Mark as loading
+  document.querySelector('.btn-research').disabled = true;
+  document.querySelector('.btn-research').textContent = 'Researching...';
+  document.querySelector(`.lead-item[onclick="selectLead(${id})"] .lead-status`)?.classList.add('loading');
+
+  showLoadingSkeleton(lead);
+
+  let linkedinData = null;
+  let companyData = null;
+
+  // 1. Proxycurl — profile
+  if (proxycurlKey && lead.linkedin) {
+    try {
+      const resp = await fetch(`https://nubela.co/proxycurl/api/v2/linkedin?url=${encodeURIComponent(lead.linkedin)}&use_cache=if-present&fallback_to_cache=on-error`, {
+        headers: { 'Authorization': `Bearer ${proxycurlKey}` }
+      });
+      if (resp.ok) linkedinData = await resp.json();
+    } catch(e) { console.warn('Proxycurl profile failed', e); }
+  }
+
+  // 2. Proxycurl — company
+  if (proxycurlKey && (linkedinData?.company_linkedin_profile_url || lead.company)) {
+    const companyUrl = linkedinData?.company_linkedin_profile_url;
+    if (companyUrl) {
+      try {
+        const resp = await fetch(`https://nubela.co/proxycurl/api/linkedin/company?url=${encodeURIComponent(companyUrl)}&use_cache=if-present`, {
+          headers: { 'Authorization': `Bearer ${proxycurlKey}` }
+        });
+        if (resp.ok) companyData = await resp.json();
+      } catch(e) { console.warn('Proxycurl company failed', e); }
+    }
+  }
+
+  // 3. Claude brief
+  const prompt = buildPrompt(lead, linkedinData, companyData);
+  try {
+    const resp = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': anthropicKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-opus-4-5',
+        max_tokens: 2000,
+        system: `You are a senior B2B sales intelligence analyst. Based on lead data, generate a structured sales brief. Respond ONLY with a valid JSON object, no markdown, no extra text. Structure:
+{
+  "snapshot": "2-3 sentence professional snapshot of the person",
+  "company_overview": "2-3 sentence company overview",
+  "role_context": "1-2 sentences about what their role means in terms of priorities and pressures",
+  "talking_points": [
+    {"headline": "Short hook", "body": "Expanded talking point tied to their context"},
+    {"headline": "Short hook", "body": "Expanded talking point tied to their context"},
+    {"headline": "Short hook", "body": "Expanded talking point tied to their context"}
+  ],
+  "pain_points": ["pain 1","pain 2","pain 3"],
+  "things_to_avoid": ["avoid 1","avoid 2"],
+  "icebreaker": "One natural, non-cringey conversation opener"
+}`,
+        messages: [{ role: 'user', content: prompt }]
+      })
+    });
+    const data = await resp.json();
+    const rawText = data.content?.[0]?.text || '{}';
+    let brief;
+    try { brief = JSON.parse(rawText.replace(/```json|```/g, '').trim()); }
+    catch { brief = { snapshot: rawText, talking_points: [], pain_points: [], things_to_avoid: [] }; }
+
+    briefCache[id] = { brief, linkedinData, companyData };
+    renderBrief(lead, briefCache[id]);
+
+    // Update sidebar
+    const statusDot = document.querySelector(`.lead-item[onclick="selectLead(${id})"] .lead-status`);
+    if (statusDot) { statusDot.classList.remove('loading'); statusDot.classList.add('done'); }
+    const done = Object.keys(briefCache).length;
+    document.getElementById('statusBar').textContent = `${leads.length} leads · ${done} researched`;
+
+  } catch(err) {
+    console.error(err);
+    document.getElementById('briefPanel').innerHTML += `<div class="notice" style="color:var(--red);background:var(--red-dim);border-color:rgba(255,107,107,0.2)">Error: ${err.message}</div>`;
+    document.querySelector('.btn-research').disabled = false;
+    document.querySelector('.btn-research').textContent = 'Retry';
+  }
+}
+
+function buildPrompt(lead, li, co) {
+  const parts = [`Lead information:`];
+  parts.push(`Name: ${lead.name}`);
+  if (lead.title) parts.push(`Title: ${lead.title}`);
+  if (lead.company) parts.push(`Company: ${lead.company}`);
+  if (lead.industry) parts.push(`Industry: ${lead.industry}`);
+  if (lead.location) parts.push(`Location: ${lead.location}`);
+  if (lead.email) parts.push(`Email: ${lead.email}`);
+
+  if (li) {
+    if (li.summary) parts.push(`LinkedIn Summary: ${li.summary}`);
+    if (li.experiences?.length) {
+      const recent = li.experiences.slice(0,3).map(e => `${e.title} at ${e.company}`).join('; ');
+      parts.push(`Recent experience: ${recent}`);
+    }
+    if (li.education?.length) parts.push(`Education: ${li.education.map(e=>e.school).join(', ')}`);
+    if (li.skills?.length) parts.push(`Skills: ${li.skills.slice(0,10).join(', ')}`);
+  }
+
+  if (co) {
+    if (co.description) parts.push(`Company description: ${co.description.slice(0,300)}`);
+    if (co.company_size) parts.push(`Company size: ${co.company_size}`);
+    if (co.industry) parts.push(`Company industry: ${co.industry}`);
+    if (co.founded) parts.push(`Founded: ${co.founded}`);
+    if (co.specialities) parts.push(`Specialities: ${co.specialities}`);
+  }
+
+  if (!li && !co) parts.push(`Note: No LinkedIn data available — generate the brief based on name, title, and company alone using industry knowledge.`);
+
+  return parts.join('\n');
+}
+
+function showLoadingSkeleton(lead) {
+  const panel = document.getElementById('briefPanel');
+  panel.innerHTML = `
+    <div class="brief-header">
+      <div class="brief-avatar">${getInitials(lead.name)}</div>
+      <div>
+        <div class="brief-name">${esc(lead.name)}</div>
+        <div class="brief-meta">${esc(lead.title)}${lead.title&&lead.company?' · ':''}${esc(lead.company)}</div>
+      </div>
+    </div>
+    ${[1,2,3,4].map(()=>`<div class="loading-card"><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div></div>`).join('')}
+  `;
+}
+
+function renderBrief(lead, cached) {
+  const { brief, linkedinData: li, companyData: co } = cached;
+  const panel = document.getElementById('briefPanel');
+
+  const talkingPoints = (brief.talking_points || []).map((tp, i) => `
+    <div class="talking-point">
+      <div class="tp-num">${i+1}</div>
+      <div class="tp-text"><strong>${esc(tp.headline)}</strong><br>${esc(tp.body)}</div>
+    </div>
+  `).join('');
+
+  const pains = (brief.pain_points || []).map(p => `
+    <div class="pain-point">
+      <div class="pp-ico">▲</div>
+      <div class="pp-text">${esc(p)}</div>
+    </div>
+  `).join('');
+
+  const avoids = (brief.things_to_avoid || []).map(a => `
+    <div class="avoid-item">
+      <div class="av-ico">✕</div>
+      <div class="av-text">${esc(a)}</div>
+    </div>
+  `).join('');
+
+  panel.innerHTML = `
+    <div class="brief-header">
+      <div class="brief-avatar">${getInitials(lead.name)}</div>
+      <div style="flex:1">
+        <div class="brief-name">${esc(lead.name)}</div>
+        <div class="brief-meta">${esc(lead.title)}${lead.title&&lead.company?' · ':''}${esc(lead.company)}</div>
+        <div class="brief-tags">
+          ${lead.linkedin ? `<span class="tag accent">LinkedIn ✓</span>` : ''}
+          ${li ? `<span class="tag accent">Profile enriched</span>` : ''}
+          ${co ? `<span class="tag accent">Company data</span>` : ''}
+          ${lead.location ? `<span class="tag">${esc(lead.location)}</span>` : ''}
+        </div>
+      </div>
+      <button class="btn-research" onclick="runResearch(${lead.id})">Refresh</button>
+    </div>
+
+    <div class="brief-grid">
+
+      <div class="brief-card">
+        <div class="card-label"><div class="dot accent"></div> Person snapshot</div>
+        <div class="card-body">${esc(brief.snapshot || '—')}</div>
+      </div>
+
+      <div class="brief-card">
+        <div class="card-label"><div class="dot purple"></div> Company overview</div>
+        <div class="card-body">${esc(brief.company_overview || '—')}</div>
+      </div>
+
+      <div class="brief-card full">
+        <div class="card-label"><div class="dot accent"></div> Talking points</div>
+        ${talkingPoints || '<div class="card-body">—</div>'}
+      </div>
+
+      <div class="brief-card">
+        <div class="card-label"><div class="dot amber"></div> Likely pain points</div>
+        ${pains || '<div class="card-body">—</div>'}
+      </div>
+
+      <div class="brief-card">
+        <div class="card-label"><div class="dot red"></div> Things to avoid</div>
+        ${avoids || '<div class="card-body">—</div>'}
+      </div>
+
+      ${brief.icebreaker ? `
+      <div class="brief-card full">
+        <div class="card-label"><div class="dot green"></div> Icebreaker</div>
+        <div class="card-body" style="font-style:italic;color:var(--green)">"${esc(brief.icebreaker)}"</div>
+      </div>` : ''}
+
+    </div>
+
+    <div class="copy-bar">
+      <button class="btn-copy" onclick="copyBrief(${lead.id})">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+        Copy full brief
+      </button>
+      <button class="btn-copy" onclick="copyTalkingPoints(${lead.id})">Copy talking points</button>
+      <button class="btn-copy" onclick="copyIcebreaker(${lead.id})">Copy icebreaker</button>
+    </div>
+  `;
+}
+
+function copyBrief(id) {
+  const cached = briefCache[id];
+  const lead = leads.find(l => l.id === id);
+  if (!cached) return;
+  const { brief } = cached;
+  const text = [
+    `SALES BRIEF — ${lead.name} | ${lead.title} @ ${lead.company}`,
+    ``,
+    `SNAPSHOT`,
+    brief.snapshot,
+    ``,
+    `COMPANY`,
+    brief.company_overview,
+    ``,
+    `TALKING POINTS`,
+    ...(brief.talking_points||[]).map((tp,i)=>`${i+1}. ${tp.headline}: ${tp.body}`),
+    ``,
+    `PAIN POINTS`,
+    ...(brief.pain_points||[]).map(p=>`• ${p}`),
+    ``,
+    `AVOID`,
+    ...(brief.things_to_avoid||[]).map(a=>`• ${a}`),
+    ``,
+    `ICEBREAKER`,
+    brief.icebreaker
+  ].join('\n');
+  navigator.clipboard.writeText(text).then(() => flashCopy('Copy full brief'));
+}
+
+function copyTalkingPoints(id) {
+  const cached = briefCache[id];
+  if (!cached) return;
+  const text = (cached.brief.talking_points||[]).map((tp,i)=>`${i+1}. ${tp.headline}: ${tp.body}`).join('\n');
+  navigator.clipboard.writeText(text).then(() => flashCopy('Copy talking points'));
+}
+
+function copyIcebreaker(id) {
+  const cached = briefCache[id];
+  if (!cached) return;
+  navigator.clipboard.writeText(cached.brief.icebreaker || '').then(() => flashCopy('Copy icebreaker'));
+}
+
+function flashCopy(label) {
+  const btns = document.querySelectorAll('.btn-copy');
+  btns.forEach(b => { if (b.textContent.trim() === label) { b.textContent = '✓ Copied'; b.classList.add('copied'); setTimeout(()=>{ b.textContent = label; b.classList.remove('copied'); }, 2000); } });
+}
+
+function esc(str) {
+  if (!str) return '';
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+</script>
+</body>
+</html>
